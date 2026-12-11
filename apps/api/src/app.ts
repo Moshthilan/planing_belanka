@@ -1,11 +1,15 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
+import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import { sql } from 'drizzle-orm';
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, type FastifyInstance } from 'fastify';
 import {
   hasZodFastifySchemaValidationErrors,
   jsonSchemaTransform,
@@ -103,9 +107,9 @@ export async function buildApp(opts: { db: Db; config: Config; logger?: boolean 
   app.get('/api/health', { schema: { hide: true } }, async (_req, reply) => {
     try {
       await db.execute(sql`select 1`);
-      return { status: 'ok' };
+      return { status: 'ok', version: config.version };
     } catch {
-      return reply.code(503).send({ status: 'db_unavailable' });
+      return reply.code(503).send({ status: 'db_unavailable', version: config.version });
     }
   });
 
@@ -129,5 +133,46 @@ export async function buildApp(opts: { db: Db; config: Config; logger?: boolean 
     { prefix: API_PREFIX },
   );
 
+  await serveAdminPanel(app as unknown as FastifyInstance, config);
   return app;
+}
+
+/** Default location of the built admin panel: apps/web/dist next to apps/api. */
+const defaultWebDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
+
+/**
+ * Serve the React admin panel from the same server, so production is one container.
+ * Unknown paths outside /api get index.html (the panel's own routes).
+ */
+async function serveAdminPanel(app: FastifyInstance, config: Config) {
+  const root = config.webDist ?? defaultWebDist;
+  const hasPanel = existsSync(path.join(root, 'index.html'));
+  const pageHeaders = (reply: { header: (k: string, v: string) => unknown }) => {
+    reply.header('Cache-Control', 'no-cache');
+    reply.header(
+      'Content-Security-Policy',
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    );
+    reply.header('X-Robots-Tag', 'noindex, nofollow');
+  };
+
+  if (hasPanel) {
+    await app.register(fastifyStatic, {
+      root,
+      index: false,
+      wildcard: false,
+      setHeaders: (res, filePath) => {
+        // Built files have content hashes in their names, so they never change.
+        if (filePath.includes(`${path.sep}assets${path.sep}`)) res.header('Cache-Control', 'public, max-age=31536000, immutable');
+      },
+    });
+  }
+
+  app.setNotFoundHandler((req, reply) => {
+    if (req.url.startsWith('/api') || !hasPanel || req.method !== 'GET') {
+      return reply.code(404).send({ error: 'NOT_FOUND', message: `Route ${req.method} ${req.url} not found` });
+    }
+    pageHeaders(reply);
+    return reply.sendFile('index.html', { cacheControl: false });
+  });
 }

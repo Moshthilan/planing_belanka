@@ -1,10 +1,11 @@
 name: CI
 
+# Every push and pull request: typecheck, tests, build, and a check that migrations match the schema.
+# Releases are separate: see release.yml.
 on:
   pull_request:
   push:
-    branches-ignore: [main]
-  workflow_call:
+    branches: ['**']
 
 permissions:
   contents: read

@@ -11,16 +11,17 @@ Tour booking planner for Belanka Travels: **https://plan.belankatravels.com**
 - **A service first**: a versioned REST API (`/api/v1`) with OpenAPI docs and API keys, so future apps can use
   the same schedule. The admin panel is one client of it.
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) to go live.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design and [docs/deploying.md](docs/deploying.md) to go live.
 
 ## Stack
 
-Node.js + TypeScript · Fastify · Drizzle ORM · PostgreSQL (Docker) · React + Vite · Caddy · GitHub Actions
+Node.js + TypeScript · Fastify · Drizzle ORM · PostgreSQL (Docker) · React + Vite · GitHub Actions → GHCR → VPS
 
 ```
-apps/api     REST API service       (Fastify, Drizzle, Zod, OpenAPI)
-apps/web     Admin panel            (React, TanStack Query) + Caddyfile
-deploy/      Production compose file, deploy and backup scripts
+apps/api     REST API service       (Fastify, Drizzle, Zod, OpenAPI); also serves the built admin panel
+apps/web     Admin panel            (React, TanStack Query)
+deploy/      VPS files: compose.yml, release.sh, backup.sh, restore.sh, nginx config
+Dockerfile   One production image: API + admin panel
 docs/        Architecture and deployment guides
 ```
 
@@ -51,7 +52,7 @@ npm run dev
 Open http://localhost:5173 and sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `apps/api/.env`.
 API docs: http://localhost:3000/api/docs
 
-To try the full production setup locally (Postgres + API + Caddy): `docker compose up --build`, then open http://localhost:8080.
+To try the production image locally (Postgres + app): `docker compose up --build`, then open http://localhost:8080.
 
 ## Tests
 
@@ -59,6 +60,12 @@ To try the full production setup locally (Postgres + API + Caddy): `docker compo
 npm test         # overlap rules plus end-to-end API tests on an in-memory Postgres
 npm run typecheck
 ```
+
+## Releasing
+
+Push a tag: `git tag -a v1.1.0 -m "..." && git push origin main v1.1.0`. GitHub Actions builds
+`ghcr.io/<owner>/belanka-plan:v1.1.0`; on the VPS run `./release.sh v1.1.0`. It backs up the database, applies
+migrations on start, checks health, and rolls back on failure. Details in [docs/deploying.md](docs/deploying.md).
 
 ## Using the API from another app
 

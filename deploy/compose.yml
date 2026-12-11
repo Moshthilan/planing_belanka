@@ -1,0 +1,42 @@
+# VPS stack: copy to /opt/belanka-plan/compose.yml next to .env (docs/deploying.md).
+# No source code on the server: the app image is pulled from GitHub's registry.
+# nginx on the host proxies https://plan.belankatravels.com → 127.0.0.1:${APP_PORT}.
+name: belanka-plan
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: plan
+      POSTGRES_USER: plan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U plan -d plan"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    # No ports: only the app container can reach the database.
+    logging: &logging
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+  app:
+    image: ${PLAN_IMAGE:?set PLAN_IMAGE in .env}:${APP_VERSION:?set APP_VERSION in .env}
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://plan:${POSTGRES_PASSWORD}@db:5432/plan
+    ports:
+      # Localhost only: reachable by nginx on this server, not from the internet.
+      - "127.0.0.1:${APP_PORT:-3300}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  pgdata:

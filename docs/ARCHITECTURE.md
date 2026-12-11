@@ -13,30 +13,24 @@ Tour booking planner for Belanka Travels, served at **https://plan.belankatravel
 ## System overview
 
 ```
-                 plan.belankatravels.com (HTTPS, auto TLS)
-                               │
-                     ┌─────────▼─────────┐
-                     │  web  (Caddy)     │  serves the React admin panel
-                     │                   │  proxies /api/* ───────────┐
-                     └───────────────────┘                            │
-                                                          ┌───────────▼──────────┐
-   future apps ── Bearer API key ──► /api/v1/* ─────────► │ api (Node, Fastify)  │
-                                                          │ REST + OpenAPI docs  │
-                                                          └───────────┬──────────┘
-                                                                      │
-                                                          ┌───────────▼──────────┐
-                                                          │ db (PostgreSQL 17)   │
-                                                          │ Docker volume        │
-                                                          └──────────────────────┘
+browser ──HTTPS──▶ nginx on the VPS (certbot) ──▶ 127.0.0.1:3300
+                                                     │
+                                       ┌─────────────▼─────────────┐
+   future apps ── Bearer API key ────▶ │ app (Node, Fastify)       │  /api/v1/*  REST + OpenAPI
+                                       │ also serves the admin UI  │  /*         React panel
+                                       └─────────────┬─────────────┘
+                                       ┌─────────────▼─────────────┐
+                                       │ db (PostgreSQL 17)        │  Docker volume, no public port
+                                       └───────────────────────────┘
 ```
 
 | Part | Tech | Folder |
 |---|---|---|
 | API service | Node.js 22+, TypeScript, Fastify 5, Zod, Drizzle ORM | `apps/api` |
-| Admin UI | React 19, Vite, TanStack Query, React Router | `apps/web` |
-| Database | PostgreSQL 17 (Docker) | `deploy/` |
-| Edge / TLS | Caddy 2 (automatic Let's Encrypt certificates) | `apps/web/Caddyfile` |
-| CI/CD | GitHub Actions → GHCR images → SSH deploy | `.github/workflows` |
+| Admin UI | React 19, Vite, TanStack Query, React Router (built into the same image) | `apps/web` |
+| Database | PostgreSQL 17 (Docker) | `deploy/compose.yml` |
+| Edge / TLS | nginx + certbot already on the VPS | `deploy/nginx` |
+| Release | Git tag → GitHub Actions → GHCR image → `release.sh` on the VPS | `.github/workflows`, `deploy/` |
 
 ## Domain model
 
@@ -110,19 +104,16 @@ conflict in a window, for the dashboard.
 | GET | `/conflicts?from&to` | current conflicts in a window |
 | GET/POST/PATCH/DELETE | `/users[/:id]` | admin only |
 | GET/POST/DELETE | `/api-keys[/:id]` | admin only |
-| GET | `/health` | liveness and DB check |
+| GET | `/api/health` | liveness, DB check and running version |
 
 Interactive docs: `https://plan.belankatravels.com/api/docs`.
 
 ## Deployment
 
-- One Linux VM (any provider) with Docker. DNS `A` record `plan.belankatravels.com → VM IP`.
-- `deploy/docker-compose.prod.yml` runs `db`, `api` and `web`. Caddy gets and renews the TLS certificate on its own.
-- The API applies database migrations on start, so deploys need no manual DB step.
-- Push to `main` → CI (typecheck, tests, build) → images pushed to GHCR → SSH to the VM → `docker compose pull && up -d`.
-- Nightly `pg_dump` backups via `deploy/backup.sh` (cron), kept for 14 days.
-
-See [DEPLOYMENT.md](DEPLOYMENT.md) for step-by-step server setup.
+The same method as the website. A `vX.Y.Z` tag makes GitHub Actions run the checks and push
+`ghcr.io/<owner>/belanka-plan:vX.Y.Z`. On the VPS, `release.sh vX.Y.Z` backs up the database, pulls and restarts
+the app (migrations run on start), and rolls back if `/api/health` doesn't report the new version.
+See [deploying.md](deploying.md).
 
 ## Roadmap ideas
 

@@ -18,6 +18,8 @@ const schema = z.object({
   ADMIN_NAME: z.string().default('Administrator'),
   LOG_LEVEL: z.string().default('info'),
   CORS_ORIGINS: z.string().optional(),
+  APP_VERSION: z.string().default('dev'),
+  WEB_DIST: z.string().optional(),
 });
 
 export type Config = {
@@ -32,6 +34,10 @@ export type Config = {
   admin?: { email: string; password: string; name: string };
   logLevel: string;
   corsOrigins: string[];
+  /** Release tag, reported by /api/health so release.sh can confirm the new version is live. */
+  version: string;
+  /** Built admin panel to serve, if any. */
+  webDist?: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -55,6 +61,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
         ? { email: e.ADMIN_EMAIL, password: e.ADMIN_PASSWORD, name: e.ADMIN_NAME }
         : undefined,
     logLevel: e.LOG_LEVEL,
+    version: e.APP_VERSION,
+    webDist: e.WEB_DIST,
     corsOrigins: e.CORS_ORIGINS ? e.CORS_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean) : [],
   };
 }
