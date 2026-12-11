@@ -1,0 +1,14 @@
+# Local development database:  npm run db:up
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: plan
+      POSTGRES_USER: plan
+      POSTGRES_PASSWORD: plan
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata-dev:/var/lib/postgresql/data
+volumes:
+  pgdata-dev:

@@ -1,0 +1,35 @@
+# Full stack built from source, for trying the production setup locally:
+#   docker compose up --build   →  http://localhost:8080  (admin@example.com / ChangeMe123!)
+name: belanka-plan-local
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: plan
+      POSTGRES_USER: plan
+      POSTGRES_PASSWORD: plan
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U plan -d plan']
+      interval: 5s
+      retries: 10
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://plan:plan@db:5432/plan
+      JWT_SECRET: local-only-secret-local-only-secret-123
+      COOKIE_SECURE: 'false'
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: ChangeMe123!
+    depends_on:
+      db: { condition: service_healthy }
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    environment:
+      APP_DOMAIN: http://localhost
+    ports:
+      - '8080:80'
+    depends_on: [api]
+volumes:
+  pgdata:
