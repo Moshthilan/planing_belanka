@@ -48,7 +48,7 @@ export function ToursPage() {
         <Empty>No tours match.</Empty>
       ) : (
         <div className="panel table-wrap">
-          <table className="table">
+          <table className="table table-cards">
             <thead>
               <tr>
                 <th>Reference</th>
@@ -63,21 +63,21 @@ export function ToursPage() {
             <tbody>
               {list.map((t) => (
                 <tr key={t.id}>
-                  <td>
+                  <td data-label="Reference">
                     <Link to={`/tours/${t.id}`} className="mono">
                       {t.reference}
                     </Link>
                   </td>
-                  <td>
+                  <td data-label="Client" className="card-title">
                     <Link to={`/tours/${t.id}`}>{t.clientName}</Link>
                   </td>
-                  <td className="num">{t.pax}</td>
-                  <td>
+                  <td data-label="Pax" className="num">{t.pax}</td>
+                  <td data-label="Dates">
                     {formatDate(t.startDate)} → {formatDate(t.endDate)}
                   </td>
-                  <td className="num">{nights(t.startDate, t.endDate)}</td>
-                  <td>{t.itemCount ? `${t.itemCount} entries` : <span className="muted">Not planned</span>}</td>
-                  <td>
+                  <td data-label="Nights" className="num">{nights(t.startDate, t.endDate)}</td>
+                  <td data-label="Plan">{t.itemCount ? `${t.itemCount} entries` : <span className="muted">Not planned</span>}</td>
+                  <td data-label="Status">
                     <StatusBadge status={t.status} />
                   </td>
                 </tr>

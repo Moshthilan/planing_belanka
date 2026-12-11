@@ -49,7 +49,7 @@ export function StatusBadge({ status }: { status: TourStatus }) {
   return <span className={`badge badge-${status}`}>{STATUS_LABEL[status]}</span>;
 }
 
-const CONFLICT_LABEL: Record<Conflict['code'], string> = {
+export const CONFLICT_LABEL: Record<Conflict['code'], string> = {
   TOUR_OVERLAP: 'Tour overlap',
   STAY_OVERLAP: 'Two stays at once',
   ITEM_OVERLAP: 'Plan entries overlap',

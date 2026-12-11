@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
-import { StrictMode, useEffect } from 'react';
+import { StrictMode, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router';
+import { BrowserRouter, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { Api, ApiError, setUnauthorizedHandler, type Me } from './api';
+import { ConflictAlerts, useOpenConflicts } from './components/ConflictAlerts';
 import { ConflictPromptProvider } from './components/ui';
 import { ApiKeysPage } from './pages/ApiKeys';
 import { LoginPage } from './pages/Login';
@@ -28,16 +29,23 @@ export function useMe() {
 
 function Shell() {
   const me = useMe();
+  if (me.isPending) return <div className="splash">Loading…</div>;
+  if (!me.data) return <Navigate to="/login" replace />;
+  return <SignedIn user={me.data} />;
+}
+
+function SignedIn({ user }: { user: Me }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const open = useOpenConflicts().conflicts.length;
 
   useEffect(() => {
     setUnauthorizedHandler(() => qc.setQueryData(['me'], null));
   }, [qc]);
-
-  if (me.isPending) return <div className="splash">Loading…</div>;
-  if (!me.data) return <Navigate to="/login" replace />;
-  const user: Me = me.data;
+  // Close the phone menu after choosing a page.
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
   const logout = async () => {
     await Api.logout();
@@ -45,8 +53,23 @@ function Shell() {
     navigate('/login');
   };
 
+  const conflictBadge = open > 0 && (
+    <span className="nav-badge" title={`${open} open schedule ${open === 1 ? 'conflict' : 'conflicts'}`}>
+      {open}
+    </span>
+  );
+
   return (
-    <div className="shell">
+    <div className={`shell ${menuOpen ? 'menu-open' : ''}`}>
+      <header className="topbar">
+        <button className="icon-btn menu-btn" aria-label="Menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? '×' : '☰'}
+        </button>
+        <img src="/favicon.svg" alt="" width={24} height={24} />
+        <strong>Belanka Plan</strong>
+        {conflictBadge}
+      </header>
+      <div className="scrim" onClick={() => setMenuOpen(false)} />
       <aside className="sidebar">
         <div className="brand">
           <img src="/favicon.svg" alt="" width={28} height={28} />
@@ -57,7 +80,7 @@ function Shell() {
         </div>
         <nav>
           <NavLink to="/" end>
-            Timeline
+            Timeline {conflictBadge}
           </NavLink>
           <NavLink to="/tours">Tours</NavLink>
           <NavLink to="/resources">Guides &amp; vehicles</NavLink>
@@ -65,10 +88,7 @@ function Shell() {
             <>
               <div className="nav-section">Admin</div>
               <NavLink to="/users">Users</NavLink>
-              <NavLink to="/api-keys">API keys</NavLink>
-              <a href="/api/docs" target="_blank" rel="noreferrer">
-                API docs ↗
-              </a>
+              {/* API keys (/api-keys) and API docs (/api/docs) still work by address, just not listed here. */}
             </>
           )}
         </nav>
@@ -85,6 +105,7 @@ function Shell() {
       <main className="content">
         <Outlet context={user} />
       </main>
+      <ConflictAlerts />
     </div>
   );
 }
