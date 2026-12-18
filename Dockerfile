@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Production image: the API and the admin panel in one container.
 # Built by .github/workflows/release.yml, run by deploy/compose.yml.
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
@@ -11,14 +11,14 @@ COPY apps apps
 RUN npm run build
 
 # Only the API's runtime dependencies.
-FROM node:24-alpine AS deps
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci --workspace apps/api --omit=dev && npm cache clean --force
 
-FROM node:24-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production PORT=3000
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules

@@ -27,7 +27,7 @@ docs/        Architecture and deployment guides
 
 ## Local development
 
-Requires Node 22+ (24 recommended).
+Requires Node 24+ (26 recommended, as in production).
 
 ```bash
 npm install

@@ -3,7 +3,7 @@
   "private": true,
   "description": "Tour booking planner service and admin panel for plan.belankatravels.com",
   "workspaces": ["apps/api", "apps/web"],
-  "engines": { "node": ">=22" },
+  "engines": { "node": ">=24" },
   "scripts": {
     "dev": "npm run dev -w apps/api & npm run dev -w apps/web",
     "build": "npm run build -w apps/api && npm run build -w apps/web",

@@ -26,7 +26,7 @@ browser ──HTTPS──▶ nginx on the VPS (certbot) ──▶ 127.0.0.1:3300
 
 | Part | Tech | Folder |
 |---|---|---|
-| API service | Node.js 22+, TypeScript, Fastify 5, Zod, Drizzle ORM | `apps/api` |
+| API service | Node.js 26 (24+), TypeScript, Fastify 5, Zod, Drizzle ORM | `apps/api` |
 | Admin UI | React 19, Vite, TanStack Query, React Router (built into the same image) | `apps/web` |
 | Database | PostgreSQL 17 (Docker) | `deploy/compose.yml` |
 | Edge / TLS | nginx + certbot already on the VPS | `deploy/nginx` |
